@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stok Kontrol ve Takip Paneli</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-6">
+  <div class="max-w-4xl mx-auto">
+    <header class="mb-6">
+      <h1 class="text-2xl font-bold text-slate-900">Stok Kontrol ve Takip Paneli</h1>
+      <p class="text-sm text-slate-500">Ürün stoklarını ekleyin, güncelleyin ve kritik seviyeleri anlık takip edin.</p>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Ürün Çeşidi</p>
+        <p id="toplamCesit" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Stok Adedi</p>
+        <p id="toplamAdet" class="text-2xl font-bold text-indigo-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Kritik Stok (&lt; 5 Adet)</p>
+        <p id="kritikSayisi" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+      </div>
+    </div>
+
+    <form id="urunForm" class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6 grid grid-cols-1 md:grid-cols-5 gap-3">
+      <input type="text" id="urunAdi" placeholder="Ürün Adı (Örn: Filtre Kahve)" required class="border border-slate-300 rounded-lg px-3 py-2 text-sm md:col-span-2 focus:outline-none focus:border-indigo-500" />
+      <select id="kategori" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
+        <option value="İçecek">İçecek</option>
+        <option value="Tatlı">Tatlı</option>
+        <option value="Sarf Malzeme">Sarf Malzeme</option>
+        <option value="Diğer">Diğer</option>
+      </select>
+      <input type="number" id="adet" placeholder="Stok Adedi" min="0" required class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" />
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg px-4 py-2 text-sm transition">Ürün Ekle</button>
+    </form>
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <table class="w-full text-left border-collapse">
+        <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+          <tr>
+            <th class="py-3 px-4">Ürün Adı</th>
+            <th class="py-3 px-4">Kategori</th>
+            <th class="py-3 px-4">Durum</th>
+            <th class="py-3 px-4 text-center">Stok Miktarı</th>
+            <th class="py-3 px-4 text-right">İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="stokListesi" class="divide-y divide-slate-200 text-sm"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const varsayilanVeri = [
+      { id: 1, ad: "Espresso Çekirdek (1 kg)", kategori: "İçecek", adet: 14 },
+      { id: 2, ad: "Laktozsuz Süt (1 L)", kategori: "İçecek", adet: 3 },
+      { id: 3, ad: "San Sebastian Cheesecake", kategori: "Tatlı", adet: 8 },
+      { id: 4, ad: "Karton Bardak (100'lü)", kategori: "Sarf Malzeme", adet: 2 }
+    ];
+
+    let urunler = JSON.parse(localStorage.getItem("stokVerileri")) || varsayilanVeri;
+
+    function kaydetVeCiz() {
+      localStorage.setItem("stokVerileri", JSON.stringify(urunler));
+      const liste = document.getElementById("stokListesi");
+      liste.innerHTML = "";
+
+      let toplamAdet = 0;
+      let kritikSayisi = 0;
+
+      urunler.forEach((urun) => {
+        toplamAdet += urun.adet;
+        const kritikMi = urun.adet < 5;
+        if (kritikMi) kritikSayisi++;
+
+        const durumRozeti = kritikMi
+          ? '<span class="bg-rose-100 text-rose-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">Kritik Stok</span>'
+          : '<span class="bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">Yeterli</span>';
+
+        liste.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-medium text-slate-900">${urun.ad}</td>
+            <td class="py-3 px-4 text-slate-600">${urun.kategori}</td>
+            <td class="py-3 px-4">${durumRozeti}</td>
+            <td class="py-3 px-4 text-center">
+              <div class="inline-flex items-center gap-2">
+                <button onclick="adetDegistir(${urun.id}, -1)" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
+                <span class="w-8 font-semibold">${urun.adet}</span>
+                <button onclick="adetDegistir(${urun.id}, 1)" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">+</button>
+              </div>
+            </td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="urunSil(${urun.id})" class="text-rose-600 hover:text-rose-800 text-xs font-medium">Sil</button>
+            </td>
+          </tr>
+        `;
+      });
+
+      document.getElementById("toplamCesit").innerText = urunler.length;
+      document.getElementById("toplamAdet").innerText = toplamAdet;
+      document.getElementById("kritikSayisi").innerText = kritikSayisi;
+    }
+
+    document.getElementById("urunForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const ad = document.getElementById("urunAdi").value.trim();
+      const kategori = document.getElementById("kategori").value;
+      const adet = parseInt(document.getElementById("adet").value, 10);
+
+      urunler.push({ id: Date.now(), ad, kategori, adet });
+      this.reset();
+      kaydetVeCiz();
+    });
+
+    function adetDegistir(id, fark) {
+      const urun = urunler.find((u) => u.id === id);
+      if (urun && urun.adet + fark >= 0) {
+        urun.adet += fark;
+        kaydetVeCiz();
+      }
+    }
+
+    function urunSil(id) {
+      urunler = urunler.filter((u) => u.id !== id);
+      kaydetVeCiz();
+    }
+
+    kaydetVeCiz();
+  </script>
+</body>
+</html>
